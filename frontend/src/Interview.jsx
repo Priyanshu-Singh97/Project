@@ -12,7 +12,6 @@ import {
   Videocam,
   Person,
   SmartToy,
-  Logout,
   Message,
   RecordVoiceOver,
   Transcribe,
@@ -21,6 +20,7 @@ import {
   Warning,
   CheckCircle,
   AutoAwesome,
+  Logout,
 } from "@mui/icons-material";
 import {
   Box,
@@ -402,11 +402,7 @@ export default function AvatarInterview() {
     window.location.href = '/login';
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('user_name');
-    redirectToLogin();
-  };
+
 
   useEffect(() => {
     if (chatPanelRef.current) {
@@ -1252,7 +1248,7 @@ const triggerAvatarBehaviors = async (behaviorType, durationMs = 10000) => {
             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
               <Button
                 startIcon={<Logout />}
-                onClick={handleLogout}
+                onClick={redirectToLogin}
                 color="inherit"
                 variant="outlined"
                 size="small"
@@ -1328,7 +1324,7 @@ const triggerAvatarBehaviors = async (behaviorType, durationMs = 10000) => {
                   >
                     <Chip
                       icon={<SmartToy />}
-                      label="AI Interviewer - Dr. Kael"
+                      label="Professional Interviewer - Dr. Kael"
                       color="primary"
                       variant="outlined"
                       sx={{
@@ -1618,12 +1614,11 @@ const triggerAvatarBehaviors = async (behaviorType, durationMs = 10000) => {
                     gutterBottom
                     sx={{ display: "flex", alignItems: "center", gap: 1 }}
                   >
-                    <Message color="primary" />
                     Interview Transcript
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    Real-time conversation with your AI interviewer
-                    {!hasPlayedWelcome && " - Starting in 2 seconds..."}
+                    Real-time conversation with your interviewer
+                    {!hasPlayedWelcome && " - Starting shortly..."}
                   </Typography>
                 </Box>
 

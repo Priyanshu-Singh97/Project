@@ -103,6 +103,7 @@ from email.mime.multipart import MIMEMultipart
 import sqlite3
 from contextlib import contextmanager
 import uuid
+import shutil
 from dotenv import load_dotenv
 import time
 
@@ -113,6 +114,8 @@ load_dotenv()  # Load environment variables
 SECRET_KEY = "9f3d7c5a2b8e4f106d3a7e8b4c2f5d9a7e1c3b6d8f4a9e2b5c7d1f0a6e8b3c2d"
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
+UPLOAD_DIR = "uploads/resumes"
+os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 # ==================== LOGGING ====================
 logging.basicConfig(
@@ -150,9 +153,28 @@ def init_database():
             hashed_password TEXT NOT NULL,
             is_verified BOOLEAN DEFAULT FALSE,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            last_login TIMESTAMP
+            last_login TIMESTAMP,
+            qualifications TEXT,
+            experience TEXT,
+            skills TEXT,
+            resume_path TEXT
         )
     ''')
+    
+    # Migration: Check if new columns exist
+    columns = [row[1] for row in cursor.execute("PRAGMA table_info(users)").fetchall()]
+    new_columns = {
+        'qualifications': 'TEXT',
+        'experience': 'TEXT',
+        'skills': 'TEXT',
+        'resume_path': 'TEXT'
+    }
+    
+    for col_name, col_type in new_columns.items():
+        if col_name not in columns:
+            logger.info(f"🚀 Migrating: Adding {col_name} to users table")
+            cursor.execute(f"ALTER TABLE users ADD COLUMN {col_name} {col_type}")
+    
     
     # Analytics table (simplified - no individual interviews)
     cursor.execute('''
@@ -299,9 +321,24 @@ class AvatarBehaviorRequest(BaseModel):
     duration_ms: int = 10000
     session_id: str = "default"
 
+class ProfileUpdate(BaseModel):
+    name: str = None
+    qualifications: str = None
+    experience: str = None
+    skills: str = None
+
+class PasswordUpdate(BaseModel):
+    current_password: str
+    new_password: str
+    confirm_password: str
+
 class ConversationReset(BaseModel):
     user: str
     session: str = "default"
+
+class ExamQuestionRequest(BaseModel):
+    language: str
+    difficulty: str
 
 # ==================== AUTONOMOUS BEHAVIOR SERVICE ====================
 
@@ -1667,6 +1704,159 @@ async def start_interview(
     except Exception as e:
         logger.error(f"❌ Start interview error: {e}")
         raise HTTPException(status_code=500, detail="Error starting interview")
+
+@app.post("/generate-exam-question")
+async def generate_exam_question(request: ExamQuestionRequest):
+    if not GEMINI_AVAILABLE:
+        raise HTTPException(status_code=500, detail="Gemini API not configured")
+        
+    try:
+        prompt = f"""Generate a {request.difficulty} level multiple choice question about {request.language} programming.
+
+Requirements:
+- Return ONLY valid JSON, no markdown or extra text
+- Format: {{"question": "text", "options": ["A) option1", "B) option2", "C) option3", "D) option4"], "correctAnswer": "A", "explanation": "text"}}
+- Make it practical and relevant to real programming scenarios
+- Ensure one clear correct answer"""
+
+        loop = asyncio.get_event_loop()
+        model = genai.GenerativeModel('gemini-2.5-flash')
+        
+        response = await asyncio.wait_for(
+            loop.run_in_executor(executor, lambda: model.generate_content(prompt)),
+            timeout=15.0
+        )
+        
+        if response and response.text:
+            text = response.text.strip()
+            # Clean up potential markdown blocks
+            if text.startswith('```json'):
+                text = text.replace('```json', '').replace('```', '').strip()
+            elif text.startswith('```'):
+                text = text.replace('```', '').strip()
+                
+            question_data = json.loads(text)
+            return question_data
+            
+        raise Exception("Empty response from AI")
+        
+    except Exception as e:
+        logger.error(f"❌ Error generating exam question: {e}")
+        raise HTTPException(status_code=500, detail="Error generating exam question")
+
+# ==================== PROFILE ENDPOINTS ====================
+
+@app.get("/user/profile")
+async def get_profile(current_user: MockUser = Depends(get_current_user)):
+    """Fetch user profile with all details"""
+    try:
+        with get_db_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT name, email, qualifications, experience, skills, resume_path FROM users WHERE id = ?", (current_user.id,))
+            user_data = cursor.fetchone()
+            
+        return {
+            "name": user_data['name'],
+            "email": user_data['email'],
+            "qualifications": user_data['qualifications'] or "",
+            "experience": user_data['experience'] or "",
+            "skills": user_data['skills'] or "",
+            "resume_path": user_data['resume_path'] or ""
+        }
+    except Exception as e:
+        logger.error(f"❌ Error fetching profile: {e}")
+        raise HTTPException(status_code=500, detail="Failed to fetch profile")
+
+@app.post("/user/profile/update")
+async def update_profile(request: ProfileUpdate, current_user: MockUser = Depends(get_current_user)):
+    """Update user personal information"""
+    try:
+        with get_db_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                UPDATE users 
+                SET name = ?, qualifications = ?, experience = ?, skills = ?
+                WHERE id = ?
+            """, (request.name or current_user.name, request.qualifications, request.experience, request.skills, current_user.id))
+            conn.commit()
+            
+        return {"message": "Profile updated successfully"}
+    except Exception as e:
+        logger.error(f"❌ Error updating profile: {e}")
+        raise HTTPException(status_code=500, detail="Failed to update profile")
+
+@app.post("/user/profile/update-password")
+async def update_password(request: PasswordUpdate, current_user: MockUser = Depends(get_current_user)):
+    """Update user password with current password verification"""
+    if request.new_password != request.confirm_password:
+        raise HTTPException(status_code=400, detail="Passwords do not match")
+
+    if not verify_password(request.current_password, current_user.hashed_password):
+        raise HTTPException(status_code=400, detail="Incorrect current password")
+
+    try:
+        new_hashed = get_password_hash(request.new_password)
+        with get_db_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("UPDATE users SET hashed_password = ? WHERE id = ?", (new_hashed, current_user.id))
+            conn.commit()
+            
+        return {"message": "Password updated successfully"}
+    except Exception as e:
+        logger.error(f"❌ Error updating password: {e}")
+        raise HTTPException(status_code=500, detail="Failed to update password")
+
+@app.post("/user/profile/upload-resume")
+async def upload_resume(file: UploadFile = File(...), current_user: MockUser = Depends(get_current_user)):
+    """Upload PDF resume and store reference in DB"""
+    if not file.filename.endswith('.pdf'):
+        raise HTTPException(status_code=400, detail="Only PDF resumes are supported")
+
+    try:
+        # Save file to disk with unique name
+        file_ext = os.path.splitext(file.filename)[1]
+        unique_filename = f"{current_user.id}_{uuid.uuid4().hex}{file_ext}"
+        file_path = os.path.join(UPLOAD_DIR, unique_filename)
+        
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+            
+        # Update DB
+        with get_db_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("UPDATE users SET resume_path = ? WHERE id = ?", (file_path, current_user.id))
+            conn.commit()
+            
+        return {"message": "Resume uploaded successfully", "path": file_path}
+    except Exception as e:
+        logger.error(f"❌ Error uploading resume: {e}")
+        raise HTTPException(status_code=500, detail="Failed to upload resume")
+
+@app.delete("/user/profile")
+async def delete_profile(current_user: MockUser = Depends(get_current_user)):
+    """Delete user profile and all associated data"""
+    try:
+        # Get resume path to delete file later
+        with get_db_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT resume_path FROM users WHERE id = ?", (current_user.id,))
+            resume_path = cursor.fetchone()['resume_path']
+            
+            # Cascade deletion (manual in SQLite without strict FK but good practice)
+            cursor.execute("DELETE FROM conversation_history WHERE user_id = ?", (current_user.id,))
+            cursor.execute("DELETE FROM user_sessions WHERE user_id = ?", (current_user.id,))
+            cursor.execute("DELETE FROM analytics WHERE user_id = ?", (current_user.id,))
+            cursor.execute("DELETE FROM users WHERE id = ?", (current_user.id,))
+            conn.commit()
+
+        # Delete physical resume file if exists
+        if resume_path and os.path.exists(resume_path):
+            os.remove(resume_path)
+            
+        return {"message": "Account deleted successfully"}
+    except Exception as e:
+        logger.error(f"❌ Error deleting profile: {e}")
+        raise HTTPException(status_code=500, detail="Failed to delete account")
 
 # ==================== STARTUP/SHUTDOWN ====================
 @app.on_event("startup")

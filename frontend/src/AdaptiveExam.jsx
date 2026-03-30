@@ -36,8 +36,6 @@ import '@tensorflow/tfjs';
 const TOTAL_QUESTIONS = 10;
 const EMOTION_DETECTION_INTERVAL = 3000;
 const OBJECT_DETECTION_INTERVAL = 2000;
-const GEMINI_API_KEY = process.env.REACT_APP_GEMINI_API_KEY || 'YOUR_GEMINI_API_KEY';
-const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent';
 
 const EMOTIONS = ['neutral', 'happy', 'confused', 'focused', 'surprised'];
 const LANGUAGES = ['Python', 'Java', 'C', 'JavaScript', 'C++'];
@@ -264,7 +262,7 @@ const ProgressTracker = ({ questionNumber }) => {
 const QuestionCard = ({ question, selectedAnswer, onAnswerSelect, onSubmit, isProcessing }) => {
   if (isProcessing) {
     return (
-      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: 400 }}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flexGrow: 1, height: '100%' }}>
         <Box sx={{ 
           width: 60, 
           height: 60, 
@@ -282,15 +280,16 @@ const QuestionCard = ({ question, selectedAnswer, onAnswerSelect, onSubmit, isPr
   if (!question) return null;
 
   return (
-    <>
-      <Typography variant="h5" sx={{ mb: 3, color: '#fff', fontWeight: 500 }}>
-        {question.question}
-      </Typography>
-      
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 3 }}>
-        {question.options.map((option, idx) => (
-          <Button
-            key={idx}
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      <Box sx={{ flexGrow: 1, overflowY: 'auto', pr: 1, mb: 3 }}>
+        <Typography variant="h5" sx={{ mb: 3, color: '#fff', fontWeight: 500 }}>
+          {question.question}
+        </Typography>
+        
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          {question.options.map((option, idx) => (
+            <Button
+              key={idx}
             onClick={() => onAnswerSelect(option[0])}
             variant={selectedAnswer === option[0] ? 'contained' : 'outlined'}
             aria-pressed={selectedAnswer === option[0]}
@@ -312,8 +311,9 @@ const QuestionCard = ({ question, selectedAnswer, onAnswerSelect, onSubmit, isPr
             }}
           >
             {option}
-          </Button>
-        ))}
+            </Button>
+          ))}
+        </Box>
       </Box>
 
       <Button
@@ -331,14 +331,14 @@ const QuestionCard = ({ question, selectedAnswer, onAnswerSelect, onSubmit, isPr
         <Send size={20} style={{ marginRight: 8 }} />
         Submit Answer
       </Button>
-    </>
+    </Box>
   );
 };
 
 // ============================================================================
 // MAIN COMPONENT
 // ============================================================================
-const AdaptiveInterview = ({ onBack }) => {
+const AdaptiveExam= ({ onBack }) => {
   const [state, dispatch] = useReducer(interviewReducer, initialState);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -571,38 +571,17 @@ const AdaptiveInterview = ({ onBack }) => {
   // ============================================================================
   const generateQuestionWithGemini = useCallback(async () => {
     dispatch({ type: actionTypes.SET_PROCESSING, payload: true });
-    
-    const prompt = `Generate a ${state.difficulty} level multiple choice question about ${state.selectedLanguage} programming.
-
-Requirements:
-- Return ONLY valid JSON, no markdown or extra text
-- Format: {"question": "text", "options": ["A) option1", "B) option2", "C) option3", "D) option4"], "correctAnswer": "A", "explanation": "text"}
-- Make it practical and relevant to real programming scenarios
-- Ensure one clear correct answer`;
 
     try {
       const response = await axios.post(
-        `${GEMINI_API_URL}?key=${GEMINI_API_KEY}`,
+        'http://localhost:8000/generate-exam-question',
         {
-          contents: [{
-            parts: [{
-              text: prompt
-            }]
-          }]
+          language: state.selectedLanguage,
+          difficulty: state.difficulty
         }
       );
-
-      const generatedText = response.data.candidates[0].content.parts[0].text;
       
-      // Extract JSON from the response (handle markdown code blocks)
-      let jsonText = generatedText.trim();
-      if (jsonText.startsWith('```json')) {
-        jsonText = jsonText.replace(/```json\n?/g, '').replace(/```\n?/g, '');
-      } else if (jsonText.startsWith('```')) {
-        jsonText = jsonText.replace(/```\n?/g, '');
-      }
-      
-      const questionData = JSON.parse(jsonText);
+      const questionData = response.data;
       
       dispatch({ 
         type: actionTypes.SET_QUESTION, 
@@ -889,12 +868,32 @@ Requirements:
             }}>
               {state.difficulty.toUpperCase()}
             </Box>
+            <Button
+              variant="outlined"
+              size="small"
+              onClick={() => dispatch({ type: actionTypes.SET_SCREEN, payload: 'report' })}
+              sx={{ 
+                ml: 1, 
+                borderColor: 'rgba(239, 68, 68, 0.5)', 
+                color: '#EF4444', 
+                '&:hover': { background: 'rgba(239, 68, 68, 0.1)', borderColor: '#EF4444' } 
+              }}
+            >
+              End Test
+            </Button>
           </Box>
         </Card>
 
-        <Grid container spacing={3}>
+        <Grid container spacing={3} alignItems="flex-start">
           <Grid item xs={12} md={8}>
-            <Card sx={{ p: 3, background: 'rgba(255,255,255,0.05)', minHeight: 500 }}>
+            <Card sx={{ 
+              p: 3, 
+              background: 'rgba(255,255,255,0.05)', 
+              height: 600, 
+              display: 'flex', 
+              flexDirection: 'column',
+              overflow: 'hidden'
+            }}>
               <QuestionCard
                 question={state.currentQuestion}
                 selectedAnswer={state.selectedAnswer}
@@ -906,7 +905,7 @@ Requirements:
           </Grid>
 
           <Grid item xs={12} md={4}>
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, position: 'sticky', top: 0 }}>
               <LiveCamera videoRef={videoRef} detectedObjects={state.detectedObjects} />
               <SecurityMonitor cheatDetection={state.cheatDetection} />
               <ProgressTracker questionNumber={state.questionNumber} />
@@ -1079,4 +1078,4 @@ Requirements:
   return null;
 };
 
-export default AdaptiveInterview;
+export default AdaptiveExam;

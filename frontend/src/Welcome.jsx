@@ -6,7 +6,7 @@
 // ------------------------------------------------------------
 
 import React, { useState, useEffect } from "react";
-import AdaptiveInterview from './AdaptiveInterview.jsx';
+import AdaptiveExam from './AdaptiveExam.jsx';
 import {
   Box,
   Typography,
@@ -22,19 +22,39 @@ import {
   ListItemText,
   LinearProgress,
   CircularProgress,
+  Snackbar,
+  Alert,
+  Divider,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
 } from "@mui/material";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Chat as ChatIcon,
   Close as CloseIcon,
-  Logout as LogoutIcon,
   Dashboard as DashboardIcon,
   AccountCircle as AccountCircleIcon,
   School as SchoolIcon,
   Psychology as PsychologyIcon,
   Menu as MenuIcon,
 } from "@mui/icons-material";
+import { 
+  FileText,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import axios from "axios";
+import {
+  CloudUpload as CloudUploadIcon,
+  Delete as DeleteIcon,
+  VpnKey as VpnKeyIcon,
+  Person as PersonIcon,
+  Work as WorkIcon,
+  Terminal as TerminalIcon,
+  Verified as VerifiedIcon,
+  Error as ErrorIcon
+} from "@mui/icons-material";
 
 export default function Welcome() {
   const navigate = useNavigate();
@@ -49,6 +69,38 @@ export default function Welcome() {
   const [userInput, setUserInput] = useState("");
   const [streak, setStreak] = useState(0);
   const [showAdaptiveInterview, setShowAdaptiveInterview] = useState(false);
+  
+  // Profile State
+  const [profileData, setProfileData] = useState({
+    name: "",
+    email: "",
+    qualifications: "",
+    experience: "",
+    skills: "",
+    resume_path: ""
+  });
+  const [passwordData, setPasswordData] = useState({
+    current_password: "",
+    new_password: "",
+    confirm_password: ""
+  });
+  const [isProfileLoading, setIsProfileLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [uploadSuccess, setUploadSuccess] = useState(false);
+  const [notification, setNotification] = useState({ open: false, message: "", severity: "info" });
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+
+  const calculateProfileStrength = () => {
+    let score = 0;
+    if (profileData.name) score += 20;
+    if (profileData.qualifications) score += 20;
+    if (profileData.experience) score += 20;
+    if (profileData.skills) score += 20;
+    if (profileData.resume_path) score += 20;
+    return score;
+  };
+  
+  
 
   // Simulate streak animation
   useEffect(() => {
@@ -60,13 +112,6 @@ export default function Welcome() {
       } else clearInterval(interval);
     }, 200);
   }, []);
-
-  // -------------------- LOGOUT HANDLER --------------------
-  const handleLogout = () => {
-    localStorage.clear();
-    navigate("/");
-    window.location.reload();
-  };
 
   // -------------------- CHATBOT LOGIC (Hardcoded) --------------------
   const handleSendMessage = () => {
@@ -100,6 +145,116 @@ export default function Welcome() {
       setMessages((prev) => [...prev, { from: "bot", text: botReply }]);
     }, 600);
   };
+
+  // -------------------- PROFILE LOGIC --------------------
+  const fetchProfile = async () => {
+    setIsProfileLoading(true);
+    try {
+      const token = localStorage.getItem("access_token");
+      const res = await axios.get("http://localhost:8000/user/profile", {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setProfileData(res.data);
+    } catch (err) {
+      console.error("Failed to fetch profile", err);
+      showNotify("Failed to load profile data", "error");
+    } finally {
+      setIsProfileLoading(false);
+    }
+  };
+
+  const handleUpdateProfile = async () => {
+    setIsSaving(true);
+    try {
+      const token = localStorage.getItem("access_token");
+      await axios.post("http://localhost:8000/user/profile/update", profileData, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      showNotify("Profile updated successfully!", "success");
+    } catch (err) {
+      showNotify("Failed to update profile", "error");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleUpdatePassword = async () => {
+    if (passwordData.new_password !== passwordData.confirm_password) {
+      showNotify("New passwords do not match", "error");
+      return;
+    }
+    setIsSaving(true);
+    try {
+      const token = localStorage.getItem("access_token");
+      await axios.post("http://localhost:8000/user/profile/update-password", passwordData, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      showNotify("Password updated successfully!", "success");
+      setPasswordData({ current_password: "", new_password: "", confirm_password: "" });
+    } catch (err) {
+      showNotify(err.response?.data?.detail || "Failed to update password", "error");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleResumeUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.type !== "application/pdf") {
+      showNotify("Please upload a PDF file", "error");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    setIsSaving(true);
+    try {
+      const token = localStorage.getItem("access_token");
+      const res = await axios.post("http://localhost:8000/user/profile/upload-resume", formData, {
+        headers: { 
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "multipart/form-data"
+        }
+      });
+      setProfileData({ ...profileData, resume_path: res.data.path });
+      setUploadSuccess(true);
+      showNotify("Resume uploaded successfully!", "success");
+      setTimeout(() => setUploadSuccess(false), 3000);
+    } catch (err) {
+      showNotify("Failed to upload resume", "error");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!window.confirm("CRITICAL: Are you sure you want to delete your account? This action is IRREVERSIBLE and all your data will be permanently wiped.")) return;
+    
+    try {
+      const token = localStorage.getItem("access_token");
+      await axios.delete("http://localhost:8000/user/profile", {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      localStorage.clear();
+      navigate("/");
+      window.location.reload();
+    } catch (err) {
+      showNotify("Failed to delete account", "error");
+    }
+  };
+
+  const showNotify = (message, severity = "info") => {
+    setNotification({ open: true, message, severity });
+  };
+
+  useEffect(() => {
+    if (activeSection === "Profile") {
+      fetchProfile();
+    }
+  }, [activeSection]);
+  
 
   // -------------------- SIDEBAR NAVIGATION --------------------
   const sections = [
@@ -231,17 +386,300 @@ export default function Welcome() {
       case "Dashboard":
         return renderDashboard();
       case "Profile":
+        const strength = calculateProfileStrength();
         return (
-          <Box>
-            <Typography variant="h4" sx={{ color: "#60A5FA", mb: 2 }}>
-              👤 Student Profile
-            </Typography>
-            <Card sx={{ p: 3, borderRadius: 3, background: "rgba(255,255,255,0.05)" }}>
-              <Typography>Name: Sahaj</Typography>
-              <Typography>Email: sahaj@example.com</Typography>
-              <Typography>Course: BCA</Typography>
-              <Typography>Batch: 2025</Typography>
-            </Card>
+          <Box sx={{ maxWidth: 1000, mx: "auto" }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', mb: 4 }}>
+              <Typography variant="h4" sx={{ 
+                color: "#60A5FA", 
+                fontWeight: 800, 
+                display: 'flex', 
+                alignItems: 'center', 
+                gap: 2,
+                textShadow: "0 0 15px rgba(96, 165, 250, 0.4)"
+              }}>
+                <AccountCircleIcon sx={{ fontSize: 40 }} /> My Professional Identity
+              </Typography>
+              
+              <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2, minWidth: 250 }}>
+                <Box sx={{ width: '100%', textAlign: 'right' }}>
+                  <Typography variant="caption" sx={{ color: "#94A3B8", textTransform: 'uppercase', letterSpacing: 1.5 }}>
+                    Profile Strength: {strength}%
+                  </Typography>
+                  <LinearProgress 
+                    variant="determinate" 
+                    value={strength} 
+                    sx={{ 
+                      mt: 1, 
+                      height: 8, 
+                      borderRadius: 4,
+                      backgroundColor: 'rgba(255,255,255,0.1)',
+                      '& .MuiLinearProgress-bar': {
+                        background: strength === 100 
+                          ? 'linear-gradient(90deg, #22C55E, #10B981)' 
+                          : 'linear-gradient(90deg, #3B82F6, #06B6D4)',
+                        boxShadow: strength === 100 ? '0 0 10px rgba(34, 197, 94, 0.5)' : 'none'
+                      }
+                    }}
+                  />
+                </Box>
+              </Box>
+            </Box>
+
+            {isProfileLoading ? (
+              <Box sx={{ display: 'flex', justifyContent: 'center', py: 10 }}>
+                <CircularProgress sx={{ color: '#60A5FA' }} />
+              </Box>
+            ) : (
+              <>
+              <Grid container spacing={4} justifyContent="center" alignItems="stretch">
+                {/* Top Half: Core Identity & Upload Resume */}
+                <Grid item xs={12} sx={{ width: "100%" }}>
+                  <Card sx={{ width: "100%", 
+                    p: { xs: 2, md: 4 }, borderRadius: 5, 
+                    background: "rgba(255,255,255,0.05)", backdropFilter: "blur(20px)",
+                    border: "1px solid rgba(96, 165, 250, 0.3)", boxShadow: "0 0 25px rgba(59, 130, 246, 0.15)"
+                  }}>
+                    <Grid container spacing={4} justifyContent="center" alignItems="stretch">
+                      {/* Top Left: Core Identity & Actions */}
+                      <Grid item xs={12} md={6}>
+                        <Box sx={{
+                          p: 3, borderRadius: 4, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(96, 165, 250, 0.2)",
+                          height: '100%', display: 'flex', flexDirection: 'column'
+                        }}>
+                          <Typography variant="subtitle1" sx={{ color: "#e2e8f0", mb: 3, display: 'flex', alignItems: 'center', gap: 1, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 1 }}>
+                            <PersonIcon sx={{ color: '#06B6D4' }} /> Core Identity
+                          </Typography>
+
+                          {/* Top Flexible Content */}
+                          <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+                            <Box sx={{ display: 'flex', justifyContent: 'center', mb: 1.5 }}>
+                              <Box sx={{
+                                width: 110, height: 110, borderRadius: '50%', background: 'rgba(255,255,255,0.1)', flexShrink: 0,
+                                display: 'flex', justifyContent: 'center', alignItems: 'center',
+                                border: '3px solid rgba(96, 165, 250, 0.5)', boxShadow: '0 0 20px rgba(59, 130, 246, 0.2)'
+                              }}>
+                                <AccountCircleIcon sx={{ fontSize: 80, color: '#60A5FA' }} />
+                              </Box>
+                            </Box>
+                            <TextField
+                              fullWidth label="Full Name" variant="filled" value={profileData.name}
+                              onChange={(e) => setProfileData({...profileData, name: e.target.value})}
+                              sx={{ "& .MuiFilledInput-root": { backgroundColor: "rgba(0,0,0,0.3)", borderRadius: 2 }, "& .MuiInputBase-root": { color: "#fff" }, "& .MuiInputLabel-root": { color: "#94A3B8" } }}
+                            />
+                            <TextField
+                              fullWidth InputProps={{ readOnly: true }} label="Email ID" variant="filled" value={profileData.email}
+                              sx={{ "& .MuiFilledInput-root": { backgroundColor: "rgba(0,0,0,0.3)", borderRadius: 2 }, "& .MuiInputBase-root": { color: "#fff" }, "& .MuiInputLabel-root": { color: "#94A3B8" } }}
+                            />
+                          </Box>
+
+                          {/* Pinned Bottom Actions */}
+                          <Box sx={{ mt: 'auto', display: 'flex', flexDirection: 'column', gap: 2, pt: 3.5 }}>
+                            <Button
+                              variant="contained" onClick={handleUpdateProfile} disabled={isSaving}
+                              sx={{
+                                background: "linear-gradient(90deg, #3B82F6, #06B6D4)", py: 1.5, borderRadius: 3, fontWeight: 700, width: '100%',
+                                boxShadow: "0 0 15px rgba(6, 182, 212, 0.4)", "&:hover": { boxShadow: "0 0 25px rgba(6, 182, 212, 0.6)" },
+                              }}
+                            >
+                              {isSaving ? "Syncing..." : "Update Profile"}
+                            </Button>
+                            <Button
+                              variant="outlined" onClick={() => setIsPasswordModalOpen(true)}
+                              sx={{
+                                color: "#60A5FA", borderColor: "#3B82F6", py: 1, borderRadius: 3, fontWeight: 600, width: '100%', borderWidth: 2,
+                                "&:hover": { borderColor: "#60A5FA", background: "rgba(96, 165, 250, 0.1)", borderWidth: 2 },
+                                display: 'flex', alignItems: 'center', gap: 1, justifyContent: 'center'
+                              }}
+                            >
+                              <VpnKeyIcon fontSize="small" /> Update Credentials
+                            </Button>
+                          </Box>
+                        </Box>
+                      </Grid>
+
+                      {/* Top Right: Professional Resume */}
+                      <Grid item xs={12} md={6}>
+                        <Box sx={{
+                          p: 3, borderRadius: 4, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(96, 165, 250, 0.2)",
+                          height: '100%', display: 'flex', flexDirection: 'column'
+                        }}>
+                          <Typography variant="subtitle1" sx={{ color: "#e2e8f0", mb: 3, display: 'flex', alignItems: 'center', gap: 1, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 1 }}>
+                            <FileText /> Professional Resume
+                          </Typography>
+                          
+                          {/* Top Flexible Content (Centered Icon Block) */}
+                          <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                            <Box sx={{
+                              py: 4, px: 2, border: uploadSuccess ? '3px solid #22C55E' : '2px dashed rgba(255,255,255,0.2)', 
+                              borderRadius: 4, background: profileData.resume_path ? 'rgba(34, 197, 94, 0.1)' : 'rgba(0,0,0,0.2)', textAlign: 'center',
+                              transition: 'all 0.5s ease', animation: uploadSuccess ? 'pulse-green 1.5s infinite' : 'none',
+                              '@keyframes pulse-green': {
+                                '0%': { boxShadow: '0 0 0 0 rgba(34, 197, 94, 0.4)' },
+                                '70%': { boxShadow: '0 0 0 15px rgba(34, 197, 94, 0)' },
+                                '100%': { boxShadow: '0 0 0 0 rgba(34, 197, 94, 0)' },
+                              }
+                            }}>
+                              {profileData.resume_path ? (
+                                <Box>
+                                  <VerifiedIcon sx={{ color: '#22C55E', fontSize: 60, mb: 1, filter: 'drop-shadow(0 0 5px rgba(34, 197, 94, 0.5))' }} />
+                                  <Typography variant="h6" sx={{ color: '#fff' }}>Verified Resume</Typography>
+                                  <Typography variant="caption" sx={{ color: '#22C55E', fontWeight: 600 }}>Ready for Representation</Typography>
+                                </Box>
+                              ) : (
+                                <Box>
+                                  <CloudUploadIcon sx={{ color: '#3B82F6', fontSize: 60, mb: 1 }} />
+                                  <Typography variant="body2" sx={{ color: '#CBD5E1' }}>Enhance Profile completeness</Typography>
+                                </Box>
+                              )}
+                            </Box>
+                          </Box>
+
+                          {/* Pinned Bottom Actions */}
+                          <Box sx={{ mt: 'auto', display: 'flex', flexDirection: 'column', pt: 3.5, pb: 1.5 }}>
+                            <input accept="application/pdf" style={{ display: 'none' }} id="resume-upload-input" type="file" onChange={handleResumeUpload} />
+                            <label htmlFor="resume-upload-input" style={{ width: '100%', margin: 0 }}>
+                              <Button
+                                variant="outlined" component="span" disabled={isSaving} fullWidth
+                                sx={{ 
+                                  color: '#60A5FA', borderColor: '#3B82F6', borderWidth: 2, py: 1.5, borderRadius: 3, fontWeight: 600,
+                                  '&:hover': { borderWidth: 2, background: 'rgba(59, 130, 246, 0.15)', borderColor: '#60A5FA' }
+                                }}
+                              >
+                                {profileData.resume_path ? "Replace Document" : "Upload Resume"}
+                              </Button>
+                            </label>
+                          </Box>
+                        </Box>
+                      </Grid>
+                    </Grid>
+                  </Card>
+                </Grid>
+
+                {/* Bottom Half: Academic & Technical Skills */}
+                <Grid item xs={12} sx={{ width: '100%' }}>
+                  <Card sx={{ 
+                    width: '100%', p: { xs: 2, md: 4 }, borderRadius: 5, 
+                    background: "rgba(255,255,255,0.05)", backdropFilter: "blur(20px)",
+                    border: "1px solid rgba(96, 165, 250, 0.3)", boxShadow: "0 0 25px rgba(59, 130, 246, 0.15)", mt: -2
+                  }}>
+                    <Grid container spacing={4} justifyContent="center" alignItems="stretch">
+                      
+                      {/* Bottom Left: Academic & Experience */}
+                      <Grid item xs={12} md={6}>
+                        <Box sx={{
+                          p: 3, borderRadius: 4, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(96, 165, 250, 0.2)",
+                          height: '100%', display: 'flex', flexDirection: 'column'
+                        }}>
+                          <Typography variant="subtitle1" sx={{ color: "#e2e8f0", mb: 3, display: 'flex', alignItems: 'center', gap: 1, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 1 }}>
+                            <SchoolIcon sx={{ color: '#06B6D4' }} /> Academic & Experience
+                          </Typography>
+                          
+                          {/* Dynamically Stretchy Content */}
+                          <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+                            <TextField
+                              fullWidth multiline minRows={2} label="Qualifications" variant="filled"
+                              value={profileData.qualifications} onChange={(e) => setProfileData({...profileData, qualifications: e.target.value})}
+                              sx={{ "& .MuiFilledInput-root": { backgroundColor: "rgba(0,0,0,0.3)", borderRadius: 2 }, "& .MuiInputBase-root": { color: "#fff" }, "& .MuiInputLabel-root": { color: "#94A3B8" } }}
+                            />
+                            <TextField
+                              fullWidth multiline minRows={3} label="Work Experience" variant="filled"
+                              value={profileData.experience} onChange={(e) => setProfileData({...profileData, experience: e.target.value})}
+                              sx={{ flexGrow: 1, display: 'flex', "& .MuiFilledInput-root": { backgroundColor: "rgba(0,0,0,0.3)", borderRadius: 2, height: '100%' }, "& .MuiInputBase-root": { color: "#fff", height: '100%', alignItems: 'flex-start' }, "& .MuiInputLabel-root": { color: "#94A3B8" } }}
+                            />
+                          </Box>
+                        </Box>
+                      </Grid>
+
+                      {/* Bottom Right: Technical Skills */}
+                      <Grid item xs={12} md={6}>
+                        <Box sx={{
+                          p: 3, borderRadius: 4, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(96, 165, 250, 0.2)",
+                          height: '100%', display: 'flex', flexDirection: 'column'
+                        }}>
+                          <Typography variant="subtitle1" sx={{ color: "#e2e8f0", mb: 3, display: 'flex', alignItems: 'center', gap: 1, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 1 }}>
+                            <TerminalIcon sx={{ color: '#06B6D4' }} /> Technical Skills
+                          </Typography>
+                          
+                          {/* Dynamically Stretchy Content */}
+                          <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
+                            <TextField
+                              fullWidth multiline minRows={8} label="Your Tech Stack" variant="filled"
+                              value={profileData.skills} onChange={(e) => setProfileData({...profileData, skills: e.target.value})}
+                              sx={{ flexGrow: 1, display: 'flex', "& .MuiFilledInput-root": { backgroundColor: "rgba(0,0,0,0.3)", borderRadius: 2, height: '100%' }, "& .MuiInputBase-root": { color: "#fff", height: '100%', alignItems: 'flex-start' }, "& .MuiInputLabel-root": { color: "#94A3B8" } }}
+                            />
+                          </Box>
+                        </Box>
+                      </Grid>
+                    </Grid>
+                  </Card>
+                </Grid>
+              </Grid>
+
+              {/* Password Change Modal */}
+              <Dialog 
+                open={isPasswordModalOpen} 
+                onClose={() => setIsPasswordModalOpen(false)}
+                disableScrollLock
+                PaperProps={{
+                  sx: {
+                    background: "rgba(15, 23, 42, 0.95)",
+                    backdropFilter: "blur(20px)",
+                    border: "1px solid rgba(96, 165, 250, 0.3)",
+                    borderRadius: 4,
+                    minWidth: { xs: '90vw', sm: 400 },
+                    boxShadow: "0 0 30px rgba(59, 130, 246, 0.3)"
+                  }
+                }}
+              >
+                <DialogTitle sx={{ color: "#fff", display: 'flex', alignItems: 'center', gap: 1.5, pb: 1 }}>
+                  <VpnKeyIcon sx={{ color: "#06B6D4" }} /> Renew Credentials
+                </DialogTitle>
+                <DialogContent>
+                  <Typography variant="body2" sx={{ color: "#94A3B8", mb: 3, pt: 1 }}>
+                    Update your secure login key here. You will need to log in again upon success.
+                  </Typography>
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+                    <TextField
+                      fullWidth type="password" label="Current Login Key" variant="filled" size="small"
+                      value={passwordData.current_password} onChange={(e) => setPasswordData({...passwordData, current_password: e.target.value})}
+                      sx={{ "& .MuiFilledInput-root": { backgroundColor: "rgba(0,0,0,0.5)", borderRadius: 2 }, "& .MuiInputBase-root": { color: "#fff" }, "& .MuiInputLabel-root": { color: "#94A3B8" } }}
+                    />
+                    <TextField
+                      fullWidth type="password" label="New Login Key" variant="filled" size="small"
+                      value={passwordData.new_password} onChange={(e) => setPasswordData({...passwordData, new_password: e.target.value})}
+                      sx={{ "& .MuiFilledInput-root": { backgroundColor: "rgba(0,0,0,0.5)", borderRadius: 2 }, "& .MuiInputBase-root": { color: "#fff" }, "& .MuiInputLabel-root": { color: "#94A3B8" } }}
+                    />
+                    <TextField
+                      fullWidth type="password" label="Confirm New Login Key" variant="filled" size="small"
+                      value={passwordData.confirm_password} onChange={(e) => setPasswordData({...passwordData, confirm_password: e.target.value})}
+                      sx={{ "& .MuiFilledInput-root": { backgroundColor: "rgba(0,0,0,0.5)", borderRadius: 2 }, "& .MuiInputBase-root": { color: "#fff" }, "& .MuiInputLabel-root": { color: "#94A3B8" } }}
+                    />
+                  </Box>
+                </DialogContent>
+                <DialogActions sx={{ p: 3, pt: 1 }}>
+                  <Button 
+                    onClick={() => setIsPasswordModalOpen(false)} 
+                    sx={{ color: '#94A3B8', '&:hover': { background: 'rgba(255,255,255,0.05)' } }}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    variant="contained" onClick={() => {
+                        handleUpdatePassword();
+                        setIsPasswordModalOpen(false);
+                    }} disabled={isSaving}
+                    sx={{
+                      background: "linear-gradient(90deg, #3B82F6, #06B6D4)", borderRadius: 2, color: "#fff", fontWeight: 600,
+                      '&:hover': { boxShadow: "0 0 15px rgba(6, 182, 212, 0.5)" }
+                    }}
+                  >
+                    Update Key
+                  </Button>
+                </DialogActions>
+              </Dialog>
+              </>
+            )}
           </Box>
         );
       
@@ -249,7 +687,7 @@ export default function Welcome() {
       case "Exams":
         if (showAdaptiveInterview) {
           return (
-            <AdaptiveInterview 
+            <AdaptiveExam 
               onBack={() => setShowAdaptiveInterview(false)} 
             />
           );
@@ -399,26 +837,40 @@ export default function Welcome() {
       }}
     >
       {/* -------------------- TOP BAR -------------------- */}
-      <Box sx={{ display: "flex", justifyContent: "space-between", mb: 3 }}>
+      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
         <Box sx={{ display: "flex", alignItems: "center" }}>
-          <IconButton onClick={() => setDrawerOpen(true)} sx={{ color: "#60A5FA" }}>
-            <MenuIcon />
-          </IconButton>
+          {!showAdaptiveInterview && (
+            <IconButton onClick={() => setDrawerOpen(true)} sx={{ color: "#60A5FA" }}>
+              <MenuIcon />
+            </IconButton>
+          )}
           <Typography variant="h4" sx={{ fontWeight: 700 }}>
             Arjuna AI
           </Typography>
         </Box>
-        <Button
-          startIcon={<LogoutIcon />}
-          onClick={handleLogout}
-          sx={{
-            color: "#fff",
-            borderRadius: 2,
-            background: "linear-gradient(90deg, #3B82F6, #06B6D4)",
-          }}
-        >
-          Logout
-        </Button>
+        {activeSection === "Profile" && (
+          <Button
+            variant="outlined"
+            onClick={handleDeleteAccount}
+            startIcon={<DeleteIcon />}
+            sx={{
+              borderColor: 'rgba(239, 68, 68, 0.5)',
+              color: '#FCA5A5',
+              borderRadius: 3,
+              px: { xs: 2, md: 3 },
+              py: 0.8,
+              fontWeight: 500,
+              textTransform: 'none',
+              '&:hover': {
+                background: 'rgba(239, 68, 68, 0.15)',
+                borderColor: '#EF4444',
+                color: '#EF4444'
+              }
+            }}
+          >
+            Delete Account
+          </Button>
+        )}
       </Box>
 
       {/* Sidebar Drawer */}
@@ -572,6 +1024,23 @@ export default function Welcome() {
           <ChatIcon />
         </IconButton>
       )}
+
+      {/* Global Notifications */}
+      <Snackbar
+        open={notification.open}
+        autoHideDuration={6000}
+        onClose={() => setNotification({ ...notification, open: false })}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+      >
+        <Alert 
+          onClose={() => setNotification({ ...notification, open: false })} 
+          severity={notification.severity} 
+          variant="filled"
+          sx={{ width: '100%', borderRadius: 2 }}
+        >
+          {notification.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }

@@ -27,9 +27,12 @@ import {
 } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
+import { useAuth } from "./AuthProvider";
+import { Logout as LogoutIcon } from "@mui/icons-material";
 
 export default function LandingPage() {
   const navigate = useNavigate();
+  const { token, logOut } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const features = [
@@ -126,39 +129,65 @@ export default function LandingPage() {
             <Button href="#how-it-works" sx={{ color: "#fff", "&:hover": { color: "#06B6D4" } }}>
               How It Works
             </Button>
-            <Button
-              onClick={() => navigate("/login")}
-              variant="outlined"
-              sx={{
-                borderColor: "#3B82F6",
-                color: "#fff",
-                borderWidth: 2,
-                fontWeight: 600,
-                "&:hover": {
-                  borderColor: "#60A5FA",
-                  borderWidth: 2,
-                  backgroundColor: "rgba(59, 130, 246, 0.1)",
-                },
-              }}
-            >
-              Login
-            </Button>
-            <Button
-              onClick={() => navigate("/register")}
-              variant="contained"
-              sx={{
-                background: "linear-gradient(90deg, #3B82F6, #06B6D4)",
-                fontWeight: 600,
-                boxShadow: "0 0 20px rgba(59,130,246,0.5)",
-                "&:hover": {
-                  background: "linear-gradient(90deg, #2563EB, #0EA5E9)",
-                  boxShadow: "0 0 30px rgba(14,165,233,0.6)",
-                  transform: "scale(1.05)",
-                },
-              }}
-            >
-              Register
-            </Button>
+            
+            {token ? (
+              <>
+                <Button
+                  onClick={() => navigate("/welcome")}
+                  variant="outlined"
+                  sx={{
+                    borderColor: "#3B82F6",
+                    color: "#fff",
+                    borderWidth: 2,
+                    fontWeight: 600,
+                    "&:hover": { borderColor: "#60A5FA", borderWidth: 2, backgroundColor: "rgba(59, 130, 246, 0.1)" },
+                  }}
+                >
+                  Dashboard
+                </Button>
+                <Button
+                  onClick={logOut}
+                  startIcon={<LogoutIcon />}
+                  variant="contained"
+                  sx={{
+                    background: "rgba(239, 68, 68, 0.2)",
+                    border: "1px solid rgba(239, 68, 68, 0.5)",
+                    fontWeight: 600,
+                    "&:hover": { background: "rgba(239, 68, 68, 0.4)", transform: "scale(1.05)" },
+                  }}
+                >
+                  Logout
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  onClick={() => navigate("/login")}
+                  variant="outlined"
+                  sx={{
+                    borderColor: "#3B82F6",
+                    color: "#fff",
+                    borderWidth: 2,
+                    fontWeight: 600,
+                    "&:hover": { borderColor: "#60A5FA", borderWidth: 2, backgroundColor: "rgba(59, 130, 246, 0.1)" },
+                  }}
+                >
+                  Login
+                </Button>
+                <Button
+                  onClick={() => navigate("/register")}
+                  variant="contained"
+                  sx={{
+                    background: "linear-gradient(90deg, #3B82F6, #06B6D4)",
+                    fontWeight: 600,
+                    boxShadow: "0 0 20px rgba(59,130,246,0.5)",
+                    "&:hover": { background: "linear-gradient(90deg, #2563EB, #0EA5E9)", boxShadow: "0 0 30px rgba(14,165,233,0.6)", transform: "scale(1.05)" },
+                  }}
+                >
+                  Register
+                </Button>
+              </>
+            )}
           </Box>
 
           {/* Mobile Menu Button */}
@@ -192,33 +221,54 @@ export default function LandingPage() {
                 <ListItemText primary="How It Works" />
               </ListItemButton>
             </ListItem>
-            <ListItem>
-              <Button
-                fullWidth
-                onClick={() => navigate("/login")}
-                variant="outlined"
-                sx={{
-                  borderColor: "#3B82F6",
-                  color: "#fff",
-                  borderWidth: 2,
-                }}
-              >
-                Login
-              </Button>
-            </ListItem>
-            <ListItem>
-              <Button
-                fullWidth
-                onClick={() => navigate("/register")}
-                variant="contained"
-                sx={{
-                  background: "linear-gradient(90deg, #3B82F6, #06B6D4)",
-                  fontWeight: 600,
-                }}
-              >
-                Register
-              </Button>
-            </ListItem>
+            {token ? (
+              <>
+                <ListItem>
+                  <Button
+                    fullWidth
+                    onClick={() => { navigate("/welcome"); setMobileMenuOpen(false); }}
+                    variant="outlined"
+                    sx={{ borderColor: "#3B82F6", color: "#fff", borderWidth: 2 }}
+                  >
+                    Dashboard
+                  </Button>
+                </ListItem>
+                <ListItem>
+                  <Button
+                    fullWidth
+                    onClick={() => { logOut(); setMobileMenuOpen(false); }}
+                    startIcon={<LogoutIcon />}
+                    variant="contained"
+                    sx={{ background: "rgba(239, 68, 68, 0.4)", fontWeight: 600 }}
+                  >
+                    Logout
+                  </Button>
+                </ListItem>
+              </>
+            ) : (
+              <>
+                <ListItem>
+                  <Button
+                    fullWidth
+                    onClick={() => { navigate("/login"); setMobileMenuOpen(false); }}
+                    variant="outlined"
+                    sx={{ borderColor: "#3B82F6", color: "#fff", borderWidth: 2 }}
+                  >
+                    Login
+                  </Button>
+                </ListItem>
+                <ListItem>
+                  <Button
+                    fullWidth
+                    onClick={() => { navigate("/register"); setMobileMenuOpen(false); }}
+                    variant="contained"
+                    sx={{ background: "linear-gradient(90deg, #3B82F6, #06B6D4)", fontWeight: 600 }}
+                  >
+                    Register
+                  </Button>
+                </ListItem>
+              </>
+            )}
           </List>
         </Box>
       </Drawer>
