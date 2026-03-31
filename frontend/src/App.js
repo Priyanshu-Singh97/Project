@@ -72,6 +72,7 @@ import VerifyEmail from "./VerifyEmail";
 import VerifyLanding from "./VerifyLanding";
 import InterviewAvatar from "./Interview";
 import AvatarTester from './AvatarTester';
+import InterviewReport from './InterviewReport';
 
 
 export default function App() {
@@ -118,10 +119,18 @@ function AppRoutes() {
       <Route path="/verify-email" element={<VerifyEmail />} />
       <Route path="/verify-landing" element={<VerifyLanding />} />
       <Route
+        path="/interview-report"
+        element={
+          <ProtectedRoute>
+            <InterviewReport />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="/avatar-test" element={<AvatarTester />} />
+      <Route
         path="*"
         element={<h2 style={{ margin: 20 }}>404: Page Not Found</h2>}
       />
-      <Route path="/avatar-test" element={<AvatarTester />} />
     </Routes>
   );
 }

@@ -68,7 +68,6 @@ export default function Welcome() {
   ]);
   const [userInput, setUserInput] = useState("");
   const [streak, setStreak] = useState(0);
-  const [showAdaptiveInterview, setShowAdaptiveInterview] = useState(false);
   
   // Profile State
   const [profileData, setProfileData] = useState({
@@ -683,119 +682,12 @@ export default function Welcome() {
           </Box>
         );
       
-      // ✅ UPDATED EXAMS SECTION
+      // Direct to AI-Powered Adaptive Interview (bypassing Exam Center)
       case "Exams":
-        if (showAdaptiveInterview) {
-          return (
-            <AdaptiveExam 
-              onBack={() => setShowAdaptiveInterview(false)} 
-            />
-          );
-        }
         return (
-          <Box>
-            <Typography variant="h4" sx={{ color: "#60A5FA", mb: 3 }}>
-              🧠 Exam Center
-            </Typography>
-            
-            <Grid container spacing={3}>
-              {/* AI-Powered Adaptive Interview Card */}
-              <Grid item xs={12} md={6}>
-                <Card sx={{ 
-                  p: 3, 
-                  borderRadius: 3, 
-                  background: "rgba(255,255,255,0.05)",
-                  border: '1px solid rgba(59, 130, 246, 0.3)',
-                  transition: 'all 0.3s',
-                  '&:hover': {
-                    borderColor: '#3B82F6',
-                    transform: 'translateY(-4px)',
-                    boxShadow: '0 8px 24px rgba(59, 130, 246, 0.2)'
-                  }
-                }}>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
-                    <Box sx={{
-                      width: 50,
-                      height: 50,
-                      borderRadius: 2,
-                      background: 'linear-gradient(135deg, #3B82F6, #06B6D4)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center'
-                    }}>
-                      🧠
-                    </Box>
-                    <Box sx={{
-                      px: 2,
-                      py: 0.5,
-                      borderRadius: 2,
-                      background: 'rgba(34, 197, 94, 0.2)',
-                      color: '#22C55E',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                      height: 'fit-content'
-                    }}>
-                      ACTIVE
-                    </Box>
-                  </Box>
-                  
-                  <Typography variant="h6" sx={{ mb: 1, fontWeight: 600 }}>
-                    AI-Powered Adaptive Interview
-                  </Typography>
-                  <Typography variant="body2" sx={{ color: '#CBD5E1', mb: 3 }}>
-                    Smart interviews with emotion analysis, cheat detection, and adaptive difficulty.
-                  </Typography>
-                  
-                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, mb: 3 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: '#CBD5E1', fontSize: '0.9rem' }}>
-                      <span>⏱️</span>
-                      <span>Duration: 20-30 minutes</span>
-                    </Box>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: '#CBD5E1', fontSize: '0.9rem' }}>
-                      <span>📈</span>
-                      <span>Difficulty: Adaptive</span>
-                    </Box>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: '#CBD5E1', fontSize: '0.9rem' }}>
-                      <span>🎯</span>
-                      <span>Questions: 10 MCQs</span>
-                    </Box>
-                  </Box>
-                  
-                  <Button
-                    fullWidth
-                    variant="contained"
-                    onClick={() => setShowAdaptiveInterview(true)}
-                    sx={{
-                      background: 'linear-gradient(90deg, #3B82F6, #06B6D4)',
-                      py: 1.5,
-                      fontWeight: 600,
-                      '&:hover': {
-                        boxShadow: '0 4px 20px rgba(59, 130, 246, 0.4)'
-                      }
-                    }}
-                  >
-                    ▶️ Start Interview
-                  </Button>
-                </Card>
-              </Grid>
-
-              {/* Traditional Exams Card */}
-              <Grid item xs={12} md={6}>
-                <Card sx={{ 
-                  p: 3, 
-                  borderRadius: 3, 
-                  background: "rgba(255,255,255,0.05)",
-                  border: '1px solid rgba(255,255,255,0.15)'
-                }}>
-                  <Typography variant="h6" sx={{ mb: 2 }}>📘 Upcoming Exams</Typography>
-                  <ul style={{ color: '#CBD5E1' }}>
-                    <li>📘 DBMS Midterm - 25 Oct 2025</li>
-                    <li>📗 MIS Viva - 30 Oct 2025</li>
-                  </ul>
-                </Card>
-              </Grid>
-            </Grid>
-          </Box>
+          <AdaptiveExam 
+            onBack={() => setActiveSection("Dashboard")} 
+          />
         );
       
       case "Avatar Interviews":
@@ -839,7 +731,7 @@ export default function Welcome() {
       {/* -------------------- TOP BAR -------------------- */}
       <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
         <Box sx={{ display: "flex", alignItems: "center" }}>
-          {!showAdaptiveInterview && (
+          {activeSection !== "Exams" && (
             <IconButton onClick={() => setDrawerOpen(true)} sx={{ color: "#60A5FA" }}>
               <MenuIcon />
             </IconButton>

@@ -27,6 +27,24 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
+import {
+  PieChart,
+  Pie,
+  Cell,
+  RadarChart,
+  Radar,
+  PolarGrid,
+  PolarAngleAxis,
+  PolarRadiusAxis,
+  ResponsiveContainer,
+  Tooltip,
+  Legend,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+} from 'recharts';
 import * as cocoSsd from '@tensorflow-models/coco-ssd';
 import '@tensorflow/tfjs';
 
@@ -190,48 +208,118 @@ const SecurityMonitor = ({ cheatDetection }) => {
   );
 };
 
-const LiveCamera = ({ videoRef, detectedObjects }) => (
-  <Card sx={{ p: 2, background: 'rgba(255,255,255,0.05)' }}>
-    <Typography sx={{ mb: 1, display: 'flex', alignItems: 'center', gap: 1, fontSize: '0.9rem' }}>
-      <Camera size={18} />
-      Live Monitoring
-    </Typography>
-    <Box sx={{ position: 'relative' }}>
-      <video
-        ref={videoRef}
-        autoPlay
-        muted
-        aria-label="Live camera feed for proctoring"
-        style={{
-          width: '100%',
-          height: '180px',
-          borderRadius: 8,
-          background: '#000',
-          objectFit: 'cover'
-        }}
-      />
-      {detectedObjects.length > 0 && (
-        <Box sx={{
-          position: 'absolute',
-          bottom: 8,
-          left: 8,
-          right: 8,
-          background: 'rgba(239, 68, 68, 0.9)',
-          color: '#fff',
-          padding: '4px 8px',
-          borderRadius: 1,
-          fontSize: '0.75rem',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 0.5
+const LiveCamera = ({ videoRef, detectedObjects, isFixed = false }) => {
+  if (isFixed) {
+    return (
+      <Box sx={{
+        position: 'fixed',
+        top: 16,
+        right: 16,
+        zIndex: 1000,
+        width: 200,
+        borderRadius: 2,
+        overflow: 'hidden',
+        boxShadow: '0 4px 20px rgba(0, 0, 0, 0.3)',
+        border: '2px solid rgba(59, 130, 246, 0.5)',
+        background: 'rgba(0, 0, 0, 0.9)',
+      }}>
+        <Box sx={{ 
+          px: 1.5, 
+          py: 0.5, 
+          background: 'linear-gradient(90deg, #3B82F6, #06B6D4)', 
+          display: 'flex', 
+          alignItems: 'center', 
+          gap: 0.5,
+          justifyContent: 'center'
         }}>
-          <AlertTriangle size={14} />
-          Detected: {detectedObjects.join(', ')}
+          <Camera size={14} />
+          <Typography sx={{ fontSize: '0.75rem', fontWeight: 600 }}>Live Monitoring</Typography>
         </Box>
-      )}
-    </Box>
-  </Card>
-);
+        <Box sx={{ position: 'relative' }}>
+          <video
+            ref={videoRef}
+            autoPlay
+            muted
+            playsInline
+            aria-label="Live camera feed for proctoring"
+            style={{
+              width: '100%',
+              height: '150px',
+              background: '#000',
+              objectFit: 'cover',
+              display: 'block',
+              transform: 'scaleX(-1)'
+            }}
+          />
+          {detectedObjects.length > 0 && (
+            <Box sx={{
+              position: 'absolute',
+              bottom: 4,
+              left: 4,
+              right: 4,
+              background: 'rgba(239, 68, 68, 0.95)',
+              color: '#fff',
+              padding: '3px 6px',
+              borderRadius: 1,
+              fontSize: '0.65rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 0.5
+            }}>
+              <AlertTriangle size={12} />
+              {detectedObjects.join(', ')}
+            </Box>
+          )}
+        </Box>
+      </Box>
+    );
+  }
+
+  return (
+    <Card sx={{ p: 2, background: 'rgba(255,255,255,0.05)' }}>
+      <Typography sx={{ mb: 1, display: 'flex', alignItems: 'center', gap: 1, fontSize: '0.9rem' }}>
+        <Camera size={18} />
+        Live Monitoring
+      </Typography>
+      <Box sx={{ position: 'relative' }}>
+        <video
+          ref={videoRef}
+          autoPlay
+          muted
+          playsInline
+          aria-label="Live camera feed for proctoring"
+          style={{
+            width: '100%',
+            height: '180px',
+            borderRadius: 8,
+            background: '#000',
+            objectFit: 'cover',
+            transform: 'scaleX(-1)'
+          }}
+        />
+        {detectedObjects.length > 0 && (
+          <Box sx={{
+            position: 'absolute',
+            bottom: 8,
+            left: 8,
+            right: 8,
+            background: 'rgba(239, 68, 68, 0.9)',
+            color: '#fff',
+            padding: '4px 8px',
+            borderRadius: 1,
+            fontSize: '0.75rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 0.5
+          }}>
+            <AlertTriangle size={14} />
+            Detected: {detectedObjects.join(', ')}
+          </Box>
+        )}
+      </Box>
+    </Card>
+  );
+};
 
 const ProgressTracker = ({ questionNumber }) => {
   const progress = ((questionNumber - 1) / TOTAL_QUESTIONS) * 100;
@@ -733,14 +821,34 @@ const AdaptiveExam= ({ onBack }) => {
                   sx={{
                     '& .MuiOutlinedInput-root': {
                       color: '#fff',
-                      '& fieldset': { borderColor: 'rgba(255,255,255,0.2)' },
+                      backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                      '& fieldset': { borderColor: 'rgba(255,255,255,0.3)' },
+                      '&:hover fieldset': { borderColor: '#3B82F6' },
+                      '&.Mui-focused fieldset': { borderColor: '#3B82F6' },
                     },
-                    '& .MuiInputLabel-root': { color: '#CBD5E1' },
+                    '& .MuiInputLabel-root': { 
+                      color: '#CBD5E1',
+                      '&.Mui-focused': { color: '#60A5FA' },
+                      '&.MuiInputLabel-shrink': { 
+                        transform: 'translate(14px, -9px) scale(0.75)',
+                        backgroundColor: 'rgba(15, 23, 42, 1)',
+                        padding: '0 4px',
+                      }
+                    },
+                    '& select': {
+                      color: '#fff',
+                      backgroundColor: 'transparent',
+                    },
+                    '& option': {
+                      backgroundColor: '#1E293B',
+                      color: '#fff',
+                      padding: '12px',
+                    },
                   }}
                 >
-                  <option value="">Select a language</option>
+                  <option value="" style={{ backgroundColor: '#1E293B', color: '#94A3B8' }}>Select a language</option>
                   {LANGUAGES.map(lang => (
-                    <option key={lang} value={lang}>{lang}</option>
+                    <option key={lang} value={lang} style={{ backgroundColor: '#1E293B', color: '#fff' }}>{lang}</option>
                   ))}
                 </TextField>
 
@@ -826,15 +934,20 @@ const AdaptiveExam= ({ onBack }) => {
   // ============================================================================
   if (state.currentScreen === 'interview') {
     return (
-      <Box sx={{ minHeight: '100vh', p: 3 }}>
+      <Box sx={{ minHeight: '100vh', p: 3, position: 'relative' }}>
         <GlobalStyles />
+        
+        {/* Fixed Camera at Top Right */}
+        <LiveCamera videoRef={videoRef} detectedObjects={state.detectedObjects} isFixed={true} />
+        
         <Card sx={{ 
           mb: 3, 
           p: 2, 
           background: 'rgba(255,255,255,0.05)',
           display: 'flex',
           justifyContent: 'space-between',
-          alignItems: 'center'
+          alignItems: 'center',
+          mr: { md: '220px' } // Make room for fixed camera
         }}>
           <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
             <Box sx={{ 
@@ -889,7 +1002,7 @@ const AdaptiveExam= ({ onBack }) => {
             <Card sx={{ 
               p: 3, 
               background: 'rgba(255,255,255,0.05)', 
-              height: 600, 
+              minHeight: 550, 
               display: 'flex', 
               flexDirection: 'column',
               overflow: 'hidden'
@@ -905,8 +1018,7 @@ const AdaptiveExam= ({ onBack }) => {
           </Grid>
 
           <Grid item xs={12} md={4}>
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, position: 'sticky', top: 0 }}>
-              <LiveCamera videoRef={videoRef} detectedObjects={state.detectedObjects} />
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, position: 'sticky', top: 200 }}>
               <SecurityMonitor cheatDetection={state.cheatDetection} />
               <ProgressTracker questionNumber={state.questionNumber} />
             </Box>
@@ -928,148 +1040,334 @@ const AdaptiveExam= ({ onBack }) => {
   }
 
   // ============================================================================
-  // RENDER: REPORT SCREEN
+  // RENDER: REPORT SCREEN - Enhanced with Charts
   // ============================================================================
   if (state.currentScreen === 'report') {
+    const accuracyPercentage = ((state.score / TOTAL_QUESTIONS) * 100).toFixed(0);
+    const confidenceScore = Math.max(20, Math.min(95, 50 + (state.score * 5) - (totalSuspicious * 10)));
+    
+    // Prepare data for pie chart (accuracy breakdown)
+    const accuracyData = [
+      { name: 'Correct', value: state.score, color: '#22C55E' },
+      { name: 'Incorrect', value: TOTAL_QUESTIONS - state.score, color: '#EF4444' },
+    ];
+
+    // Prepare data for emotion pie chart
+    const emotionPieData = emotionStats.map((stat, idx) => ({
+      name: stat.emotion.charAt(0).toUpperCase() + stat.emotion.slice(1),
+      value: parseFloat(stat.percentage),
+      color: ['#3B82F6', '#06B6D4', '#22C55E', '#FBBF24', '#EF4444'][idx % 5],
+    }));
+
+    // Prepare data for performance radar
+    const performanceData = [
+      { subject: 'Accuracy', A: parseInt(accuracyPercentage), fullMark: 100 },
+      { subject: 'Confidence', A: confidenceScore, fullMark: 100 },
+      { subject: 'Focus', A: Math.max(30, 100 - (state.cheatDetection.tabSwitches * 15)), fullMark: 100 },
+      { subject: 'Integrity', A: Math.max(20, 100 - (totalSuspicious * 10)), fullMark: 100 },
+      { subject: 'Engagement', A: emotionStats.find(e => e.emotion === 'focused')?.percentage || 60, fullMark: 100 },
+    ];
+
+    // Strengths and weaknesses analysis
+    const strengths = [];
+    const weaknesses = [];
+    const improvements = [];
+
+    if (parseInt(accuracyPercentage) >= 70) {
+      strengths.push('Strong technical knowledge in ' + state.selectedLanguage);
+    } else {
+      weaknesses.push('Need more practice in ' + state.selectedLanguage + ' concepts');
+      improvements.push('Review core concepts and practice more MCQs');
+    }
+
+    if (confidenceScore >= 70) {
+      strengths.push('High confidence during the exam');
+    } else {
+      weaknesses.push('Lower confidence observed during responses');
+      improvements.push('Practice under timed conditions to build confidence');
+    }
+
+    if (totalSuspicious === 0) {
+      strengths.push('Excellent exam integrity maintained');
+    } else {
+      weaknesses.push('Security concerns detected during exam');
+      improvements.push('Ensure distraction-free environment for future exams');
+    }
+
+    if (state.cheatDetection.tabSwitches <= 1) {
+      strengths.push('Good focus and attention throughout');
+    } else {
+      weaknesses.push('Frequent tab switching detected');
+      improvements.push('Stay focused on the exam window');
+    }
+
     return (
-      <Box sx={{ p: 3 }}>
+      <Box sx={{ p: 3, maxWidth: 1200, mx: 'auto' }}>
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
         >
-          <Card sx={{ 
-            maxWidth: 900, 
-            mx: 'auto',
-            background: 'rgba(255,255,255,0.05)',
-            backdropFilter: 'blur(20px)',
-            border: '1px solid rgba(255,255,255,0.1)',
-            borderRadius: 4
-          }}>
-            <CardContent sx={{ p: 4 }}>
-              <Box sx={{ textAlign: 'center', mb: 4 }}>
-                <Box sx={{
-                  width: 80,
-                  height: 80,
-                  borderRadius: '50%',
-                  background: 'linear-gradient(135deg, #3B82F6, #06B6D4)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  mx: 'auto',
-                  mb: 2
-                }}>
-                  <CheckCircle size={40} color="#fff" />
-                </Box>
-                <Typography variant="h4" sx={{ color: '#60A5FA', fontWeight: 600, mb: 1 }}>
-                  Interview Completed
-                </Typography>
-                <Typography sx={{ color: '#CBD5E1' }}>
-                  Comprehensive Performance & Analysis Report
-                </Typography>
-              </Box>
+          {/* Header */}
+          <Box sx={{ textAlign: 'center', mb: 4 }}>
+            <Box sx={{
+              width: 80,
+              height: 80,
+              borderRadius: '50%',
+              background: 'linear-gradient(135deg, #3B82F6, #06B6D4)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              mx: 'auto',
+              mb: 2
+            }}>
+              <CheckCircle size={40} color="#fff" />
+            </Box>
+            <Typography variant="h4" sx={{ color: '#60A5FA', fontWeight: 600, mb: 1 }}>
+              Exam Completed - Performance Analysis
+            </Typography>
+            <Typography sx={{ color: '#CBD5E1' }}>
+              Comprehensive insights powered by AI analytics
+            </Typography>
+          </Box>
 
-              <Card sx={{ p: 3, mb: 3, background: 'rgba(255,255,255,0.03)' }}>
-                <Grid container spacing={2}>
-                  <Grid item xs={6}>
-                    <Typography sx={{ color: '#CBD5E1' }}>Language:</Typography>
-                    <Typography sx={{ fontWeight: 600 }}>{state.selectedLanguage}</Typography>
-                  </Grid>
-                  <Grid item xs={6}>
-                    <Typography sx={{ color: '#CBD5E1' }}>Score:</Typography>
-                    <Typography sx={{ fontWeight: 600, color: '#06B6D4' }}>
-                      {state.score}/{TOTAL_QUESTIONS} ({((state.score/TOTAL_QUESTIONS)*100).toFixed(0)}%)
-                    </Typography>
-                  </Grid>
-                </Grid>
+          {/* Main Stats Row */}
+          <Grid container spacing={3} sx={{ mb: 3 }}>
+            <Grid item xs={12} md={3}>
+              <Card sx={{ p: 3, background: 'rgba(255,255,255,0.05)', textAlign: 'center', height: '100%' }}>
+                <Typography sx={{ color: '#CBD5E1', mb: 1 }}>Accuracy Score</Typography>
+                <Typography variant="h2" sx={{ fontWeight: 700, color: parseInt(accuracyPercentage) >= 70 ? '#22C55E' : parseInt(accuracyPercentage) >= 50 ? '#FBBF24' : '#EF4444' }}>
+                  {accuracyPercentage}%
+                </Typography>
+                <Typography variant="body2" sx={{ color: '#94A3B8' }}>
+                  {state.score}/{TOTAL_QUESTIONS} correct
+                </Typography>
               </Card>
-
-              <Card sx={{ p: 3, mb: 3, background: 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.3)' }}>
-                <Typography variant="h6" sx={{ color: '#60A5FA', mb: 2 }}>
-                  Emotion Analysis
+            </Grid>
+            <Grid item xs={12} md={3}>
+              <Card sx={{ p: 3, background: 'rgba(255,255,255,0.05)', textAlign: 'center', height: '100%' }}>
+                <Typography sx={{ color: '#CBD5E1', mb: 1 }}>Confidence Score</Typography>
+                <Typography variant="h2" sx={{ fontWeight: 700, color: confidenceScore >= 70 ? '#22C55E' : confidenceScore >= 50 ? '#FBBF24' : '#EF4444' }}>
+                  {confidenceScore}%
                 </Typography>
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  {emotionStats.map((stat) => (
-                    <Box key={stat.emotion}>
-                      <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                        <Typography sx={{ textTransform: 'capitalize' }}>{stat.emotion}</Typography>
-                        <Typography sx={{ fontWeight: 600 }}>{stat.percentage}%</Typography>
-                      </Box>
-                      <LinearProgress
-                        variant="determinate"
-                        value={parseFloat(stat.percentage)}
-                        sx={{
-                          height: 8,
-                          borderRadius: 4,
-                          backgroundColor: 'rgba(255,255,255,0.1)',
-                          '& .MuiLinearProgress-bar': {
-                            background: 'linear-gradient(90deg, #3B82F6, #06B6D4)',
-                          }
-                        }}
-                      />
+                <Typography variant="body2" sx={{ color: '#94A3B8' }}>
+                  Based on behavior analysis
+                </Typography>
+              </Card>
+            </Grid>
+            <Grid item xs={12} md={3}>
+              <Card sx={{ p: 3, background: 'rgba(255,255,255,0.05)', textAlign: 'center', height: '100%' }}>
+                <Typography sx={{ color: '#CBD5E1', mb: 1 }}>Language</Typography>
+                <Typography variant="h4" sx={{ fontWeight: 600, color: '#3B82F6' }}>
+                  {state.selectedLanguage}
+                </Typography>
+                <Typography variant="body2" sx={{ color: '#94A3B8' }}>
+                  Programming language
+                </Typography>
+              </Card>
+            </Grid>
+            <Grid item xs={12} md={3}>
+              <Card sx={{ p: 3, background: 'rgba(255,255,255,0.05)', textAlign: 'center', height: '100%' }}>
+                <Typography sx={{ color: '#CBD5E1', mb: 1 }}>Integrity Score</Typography>
+                <Typography variant="h2" sx={{ fontWeight: 700, color: totalSuspicious === 0 ? '#22C55E' : totalSuspicious <= 3 ? '#FBBF24' : '#EF4444' }}>
+                  {Math.max(0, 100 - (totalSuspicious * 10))}%
+                </Typography>
+                <Typography variant="body2" sx={{ color: '#94A3B8' }}>
+                  {totalSuspicious === 0 ? 'No issues detected' : `${totalSuspicious} flags detected`}
+                </Typography>
+              </Card>
+            </Grid>
+          </Grid>
+
+          {/* Charts Row */}
+          <Grid container spacing={3} sx={{ mb: 3 }}>
+            {/* Accuracy Pie Chart */}
+            <Grid item xs={12} md={4}>
+              <Card sx={{ p: 3, background: 'rgba(255,255,255,0.05)', height: 350 }}>
+                <Typography variant="h6" sx={{ color: '#60A5FA', mb: 2, textAlign: 'center' }}>
+                  Accuracy Breakdown
+                </Typography>
+                <ResponsiveContainer width="100%" height={250}>
+                  <PieChart>
+                    <Pie
+                      data={accuracyData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={60}
+                      outerRadius={90}
+                      paddingAngle={5}
+                      dataKey="value"
+                      label={({ name, value }) => `${name}: ${value}`}
+                    >
+                      {accuracyData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip contentStyle={{ backgroundColor: '#1E293B', border: 'none', borderRadius: 8 }} />
+                    <Legend />
+                  </PieChart>
+                </ResponsiveContainer>
+              </Card>
+            </Grid>
+
+            {/* Performance Radar Chart */}
+            <Grid item xs={12} md={4}>
+              <Card sx={{ p: 3, background: 'rgba(255,255,255,0.05)', height: 350 }}>
+                <Typography variant="h6" sx={{ color: '#60A5FA', mb: 2, textAlign: 'center' }}>
+                  Overall Performance
+                </Typography>
+                <ResponsiveContainer width="100%" height={250}>
+                  <RadarChart data={performanceData}>
+                    <PolarGrid stroke="#334155" />
+                    <PolarAngleAxis dataKey="subject" tick={{ fill: '#94A3B8', fontSize: 12 }} />
+                    <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fill: '#94A3B8' }} />
+                    <Radar name="Score" dataKey="A" stroke="#3B82F6" fill="#3B82F6" fillOpacity={0.5} />
+                    <Tooltip contentStyle={{ backgroundColor: '#1E293B', border: 'none', borderRadius: 8 }} />
+                  </RadarChart>
+                </ResponsiveContainer>
+              </Card>
+            </Grid>
+
+            {/* Emotion Distribution Pie Chart */}
+            <Grid item xs={12} md={4}>
+              <Card sx={{ p: 3, background: 'rgba(255,255,255,0.05)', height: 350 }}>
+                <Typography variant="h6" sx={{ color: '#60A5FA', mb: 2, textAlign: 'center' }}>
+                  Emotion Distribution
+                </Typography>
+                <ResponsiveContainer width="100%" height={250}>
+                  <PieChart>
+                    <Pie
+                      data={emotionPieData}
+                      cx="50%"
+                      cy="50%"
+                      outerRadius={80}
+                      dataKey="value"
+                      label={({ name, value }) => `${name}: ${value.toFixed(0)}%`}
+                    >
+                      {emotionPieData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip contentStyle={{ backgroundColor: '#1E293B', border: 'none', borderRadius: 8 }} formatter={(value) => `${value.toFixed(1)}%`} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </Card>
+            </Grid>
+          </Grid>
+
+          {/* Strengths & Weaknesses */}
+          <Grid container spacing={3} sx={{ mb: 3 }}>
+            <Grid item xs={12} md={6}>
+              <Card sx={{ p: 3, background: 'rgba(34, 197, 94, 0.1)', border: '1px solid rgba(34, 197, 94, 0.3)', height: '100%' }}>
+                <Typography variant="h6" sx={{ color: '#22C55E', mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <CheckCircle size={20} /> Strengths
+                </Typography>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                  {strengths.length > 0 ? strengths.map((item, idx) => (
+                    <Box key={idx} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                      <Box sx={{ width: 6, height: 6, borderRadius: '50%', background: '#22C55E' }} />
+                      <Typography sx={{ color: '#E2E8F0' }}>{item}</Typography>
                     </Box>
-                  ))}
+                  )) : (
+                    <Typography sx={{ color: '#94A3B8' }}>Keep practicing to build strengths!</Typography>
+                  )}
                 </Box>
               </Card>
-
-              <Card sx={{ 
-                p: 3, 
-                mb: 3,
-                background: totalSuspicious > 0 
-                  ? 'rgba(239, 68, 68, 0.1)' 
-                  : 'rgba(34, 197, 94, 0.1)',
-                border: totalSuspicious > 0
-                  ? '2px solid rgba(239, 68, 68, 0.3)'
-                  : '2px solid rgba(34, 197, 94, 0.3)'
-              }}>
-                <Typography variant="h6" sx={{ 
-                  color: totalSuspicious > 0 ? '#EF4444' : '#22C55E',
-                  mb: 2,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 1
-                }}>
-                  <Shield size={24} />
-                  Security Report
+            </Grid>
+            <Grid item xs={12} md={6}>
+              <Card sx={{ p: 3, background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)', height: '100%' }}>
+                <Typography variant="h6" sx={{ color: '#EF4444', mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <AlertTriangle size={20} /> Areas for Improvement
                 </Typography>
-                <Grid container spacing={2}>
-                  {[
-                    { label: 'Tab Switches', value: state.cheatDetection.tabSwitches },
-                    { label: 'Phone Detected', value: state.cheatDetection.phoneDetected },
-                    { label: 'Books/Notes', value: state.cheatDetection.bookDetected },
-                    { label: 'Laptop Detected', value: state.cheatDetection.laptopDetected },
-                  ].map((item, idx) => (
-                    <Grid item xs={3} key={idx}>
-                      <Card sx={{ p: 2, textAlign: 'center', background: 'rgba(0,0,0,0.2)' }}>
-                        <Typography variant="h4" sx={{ 
-                          fontWeight: 700,
-                          color: item.value > 0 ? '#EF4444' : '#22C55E'
-                        }}>
-                          {item.value}
-                        </Typography>
-                        <Typography variant="caption" sx={{ color: '#CBD5E1' }}>
-                          {item.label}
-                        </Typography>
-                      </Card>
-                    </Grid>
-                  ))}
-                </Grid>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                  {weaknesses.length > 0 ? weaknesses.map((item, idx) => (
+                    <Box key={idx} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                      <Box sx={{ width: 6, height: 6, borderRadius: '50%', background: '#EF4444' }} />
+                      <Typography sx={{ color: '#E2E8F0' }}>{item}</Typography>
+                    </Box>
+                  )) : (
+                    <Typography sx={{ color: '#94A3B8' }}>Great job! No major areas of concern.</Typography>
+                  )}
+                </Box>
               </Card>
+            </Grid>
+          </Grid>
 
-              <Button
-                fullWidth
-                variant="contained"
-                onClick={onBack}
-                aria-label="Return to dashboard"
-                sx={{
-                  py: 1.5,
-                  background: 'linear-gradient(90deg, #3B82F6, #06B6D4)',
-                  fontSize: '1.1rem'
-                }}
-              >
-                Back to Dashboard
-              </Button>
-            </CardContent>
+          {/* Actionable Suggestions */}
+          <Card sx={{ p: 3, mb: 3, background: 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.3)' }}>
+            <Typography variant="h6" sx={{ color: '#60A5FA', mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Brain size={20} /> Actionable Suggestions
+            </Typography>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+              {improvements.length > 0 ? improvements.map((item, idx) => (
+                <Box key={idx} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
+                  <Typography sx={{ color: '#3B82F6', fontWeight: 600, minWidth: 24 }}>{idx + 1}.</Typography>
+                  <Typography sx={{ color: '#E2E8F0' }}>{item}</Typography>
+                </Box>
+              )) : (
+                <Typography sx={{ color: '#E2E8F0' }}>Excellent performance! Continue practicing to maintain your skills.</Typography>
+              )}
+            </Box>
           </Card>
+
+          {/* Security Report */}
+          <Card sx={{ 
+            p: 3, 
+            mb: 3,
+            background: totalSuspicious > 0 
+              ? 'rgba(239, 68, 68, 0.1)' 
+              : 'rgba(34, 197, 94, 0.1)',
+            border: totalSuspicious > 0
+              ? '2px solid rgba(239, 68, 68, 0.3)'
+              : '2px solid rgba(34, 197, 94, 0.3)'
+          }}>
+            <Typography variant="h6" sx={{ 
+              color: totalSuspicious > 0 ? '#EF4444' : '#22C55E',
+              mb: 2,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1
+            }}>
+              <Shield size={24} />
+              Security Report
+            </Typography>
+            <Grid container spacing={2}>
+              {[
+                { label: 'Tab Switches', value: state.cheatDetection.tabSwitches },
+                { label: 'Phone Detected', value: state.cheatDetection.phoneDetected },
+                { label: 'Books/Notes', value: state.cheatDetection.bookDetected },
+                { label: 'Laptop Detected', value: state.cheatDetection.laptopDetected },
+              ].map((item, idx) => (
+                <Grid item xs={6} sm={3} key={idx}>
+                  <Card sx={{ p: 2, textAlign: 'center', background: 'rgba(0,0,0,0.2)' }}>
+                    <Typography variant="h4" sx={{ 
+                      fontWeight: 700,
+                      color: item.value > 0 ? '#EF4444' : '#22C55E'
+                    }}>
+                      {item.value}
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: '#CBD5E1' }}>
+                      {item.label}
+                    </Typography>
+                  </Card>
+                </Grid>
+              ))}
+            </Grid>
+          </Card>
+
+          <Button
+            fullWidth
+            variant="contained"
+            onClick={onBack}
+            aria-label="Return to dashboard"
+            sx={{
+              py: 1.5,
+              background: 'linear-gradient(90deg, #3B82F6, #06B6D4)',
+              fontSize: '1.1rem',
+              fontWeight: 600
+            }}
+          >
+            Back to Dashboard
+          </Button>
         </motion.div>
       </Box>
     );

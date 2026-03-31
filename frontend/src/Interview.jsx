@@ -1104,6 +1104,8 @@ const triggerAvatarBehaviors = async (behaviorType, durationMs = 10000) => {
 
   const endInterview = async () => {
     if (!interviewActive) {
+      // Save transcript to localStorage before navigating
+      localStorage.setItem('interviewTranscript', JSON.stringify(transcript));
       window.location.href = "/interview-report";
       return;
     }
@@ -1116,23 +1118,23 @@ const triggerAvatarBehaviors = async (behaviorType, durationMs = 10000) => {
       avatarAudioRef.current = null;
     }
 
+    // Save transcript to localStorage
+    const updatedTranscript = [...transcript, {
+      sender: "AI",
+      text: "Thank you for your time. Your interview is now complete. Click 'View Report' to see your performance analysis."
+    }];
+    localStorage.setItem('interviewTranscript', JSON.stringify(updatedTranscript));
+
     if (isAuthenticated) {
       try {
-        await fetch(`${BACKEND_URL}/reset-conversation/`, { 
-          method: "POST",
-          headers: getJsonAuthHeaders(),
-          body: JSON.stringify({ session_id: currentSessionId })
-        });
+        // Don't reset conversation - keep it for the report
+        console.log("Interview ended, transcript saved for analysis");
       } catch (error) {
-        console.error("Error resetting conversation:", error);
+        console.error("Error ending interview:", error);
       }
     }
 
-    setTranscript(prev => [...prev, {
-      sender: "AI",
-      text: "Thank you for your time. Your interview is now complete. Click 'View Report' to see your performance analysis."
-    }]);
-    
+    setTranscript(updatedTranscript);
     setCurrentQuestion("Interview Complete - Thank You!");
     setAvatarStatus("IDLE");
     stopUserVideo();
