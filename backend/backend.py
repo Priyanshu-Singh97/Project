@@ -283,6 +283,7 @@ class InterviewResponse(BaseModel):
     question: str
     audio: str
     visemes: List[Dict[str, Any]]
+    animation: Dict[str, Any] = None  # To support the new nested structure
     session_id: str
     timestamp: str
 
@@ -1274,6 +1275,8 @@ async def register(user: UserRegister, background_tasks: BackgroundTasks):
             "email_sent": True
         }
         
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"❌ Registration error: {e}")
         raise HTTPException(status_code=500, detail="Registration failed")
@@ -1386,18 +1389,68 @@ async def process_interview_audio(
         
         logger.info(f"✅ Interview response: '{ai_response}'")
         
-        return InterviewResponse(
-            transcript=user_text,
-            question=ai_response,
-            audio=base64.b64encode(ai_audio).decode('utf-8'),
-            visemes=visemes,
-            session_id=session_id,
-            timestamp=datetime.now().isoformat()
-        )
+        return {
+            "transcript": user_text,
+            "question": ai_response,
+            "audio": base64.b64encode(ai_audio).decode('utf-8'),
+            "visemes": visemes,
+            "animation": {"visemes": visemes},
+            "session_id": session_id,
+            "timestamp": datetime.now().isoformat()
+        }
         
     except Exception as e:
         logger.error(f"❌ Interview error: {e}")
         raise HTTPException(status_code=500, detail="Internal server error")
+
+@app.post("/start-interview/", response_model=Dict[str, Any])
+async def start_interview(request: ResetConversationRequest, current_user: MockUser = Depends(get_current_user)):
+    """Initialize a new interview session and get first question"""
+    try:
+        session_id = request.session_id
+        logger.info(f"🎯 Starting new interview: user={current_user.email}, session={session_id}")
+        
+        # Reset conversation
+        interview_manager.initialize_conversation(session_id)
+        
+        # Use initial welcome message
+        greeting = interview_manager.welcome_message
+        interview_manager.add_to_conversation(session_id, "assistant", greeting)
+        interview_manager.mark_greeted(session_id)
+        
+        # Generate TTS for greeting
+        tts_result = await piper_tts.synthesize(greeting)
+        
+        return {
+            "question": greeting,
+            "audio": base64.b64encode(tts_result["audio_bytes"]).decode('utf-8'),
+            "animation": {"visemes": tts_result["visemes"]},
+            "session_id": session_id,
+            "timestamp": datetime.now().isoformat()
+        }
+    except Exception as e:
+        logger.error(f"❌ Failed to start interview: {e}")
+        raise HTTPException(status_code=500, detail="Failed to start interview")
+
+@app.post("/avatar/{behavior_type}")
+async def get_avatar_behavior(
+    behavior_type: str, 
+    request: AvatarBehaviorRequest,
+    current_user: MockUser = Depends(get_current_user)
+):
+    """Generate autonomous behaviors for the avatar"""
+    try:
+        if behavior_type == "listening":
+            behaviors = autonomous_behavior.generate_listening_behaviors(request.duration_ms)
+        elif behavior_type == "processing":
+            behaviors = autonomous_behavior.generate_processing_behaviors(request.duration_ms)
+        else:
+            behaviors = autonomous_behavior.generate_idle_behaviors(request.duration_ms)
+            
+        return {"visemes": behaviors}
+    except Exception as e:
+        logger.error(f"❌ Behavior generation failed: {e}")
+        return {"visemes": []}
 
 # ==================== AUTO-GREETING ENDPOINT ====================
 @app.post("/api/auto-greeting")

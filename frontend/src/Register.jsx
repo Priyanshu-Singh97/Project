@@ -137,11 +137,11 @@ export default function Register() {
       });
 
       const data = await res.json();
-      setMessage(data.msg || "Registration failed");
+      setMessage(data.msg || data.detail || "Registration failed");
 
       if (res.ok) {
         setTimeout(() => {
-          navigate("/login");
+          navigate("/verify-notice");
         }, 2500);
       }
     } catch {
